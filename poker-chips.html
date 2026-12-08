@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2419">
+<title>Покерные фишки — счётчик ставок</title>
+<style>
+  :root{
+    --bg:#0f2419;
+    --bg-2:#14301f;
+    --felt:#1b4a2f;
+    --felt-2:#173d28;
+    --card:#ffffff;
+    --ink:#12241a;
+    --muted:#6b7f73;
+    --line:#e3e9e5;
+    --accent:#2f9e5f;
+    --accent-dark:#237a49;
+    --minus:#c0392b;
+    --plus:#1e8449;
+    --shadow:0 6px 20px rgba(0,0,0,.18);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(circle at 50% 0%,var(--felt) 0%,var(--bg-2) 45%,var(--bg) 100%);
+    color:#fff;
+    min-height:100vh;
+    min-height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:16px 14px 28px}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:12px;color:#a9c7b5;margin-top:2px}
+  .icon-btn{
+    border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.07);
+    color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;
+    cursor:pointer;white-space:nowrap;
+  }
+  .icon-btn:active{background:rgba(255,255,255,.16)}
+
+  .card{
+    background:var(--card);color:var(--ink);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:14px;
+    margin-bottom:12px;
+  }
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px;font-weight:700}
+
+  /* ---------- Настройка ---------- */
+  .seg{display:flex;background:#eef2ef;border-radius:12px;padding:4px;gap:4px}
+  .seg button{
+    flex:1;border:0;background:transparent;padding:11px 6px;border-radius:9px;
+    font-size:14px;font-weight:600;color:#4a5d52;cursor:pointer;font-family:inherit;
+  }
+  .seg button.active{background:var(--accent);color:#fff;box-shadow:0 2px 6px rgba(47,158,95,.35)}
+
+  .field{margin-top:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .input-row{display:flex;align-items:center;gap:8px}
+  .input-row input{
+    flex:1;min-width:0;font-size:20px;font-weight:700;font-family:inherit;
+    padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;
+    color:var(--ink);background:#fafcfb;text-align:center;
+  }
+  .input-row input:focus{outline:none;border-color:var(--accent);background:#fff}
+  .step-btn{
+    width:48px;height:48px;flex:0 0 48px;border-radius:12px;border:1.5px solid var(--line);
+    background:#f4f7f5;font-size:22px;font-weight:700;color:var(--ink);cursor:pointer;font-family:inherit;
+  }
+  .step-btn:active{background:#e6ece8}
+
+  .names{display:grid;gap:8px;margin-top:14px}
+  .name-row{display:flex;align-items:center;gap:8px}
+  .dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}
+  .name-row input{
+    flex:1;min-width:0;font-size:15px;font-family:inherit;padding:11px 12px;
+    border:1.5px solid var(--line);border-radius:11px;background:#fafcfb;color:var(--ink);
+  }
+  .name-row input:focus{outline:none;border-color:var(--accent);background:#fff}
+
+  .primary{
+    width:100%;margin-top:16px;padding:15px;border:0;border-radius:13px;
+    background:var(--accent);color:#fff;font-size:16px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 4px 14px rgba(47,158,95,.35);
+  }
+  .primary:active{background:var(--accent-dark)}
+
+  /* ---------- Игроки ---------- */
+  .player{
+    background:var(--card);color:var(--ink);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:14px;margin-bottom:12px;
+    border-left:6px solid var(--accent);
+  }
+  .p-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .p-name{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .p-delta{font-size:13px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
+  .p-delta.up{background:#e6f6ec;color:var(--plus)}
+  .p-delta.down{background:#fdecea;color:var(--minus)}
+  .p-delta.zero{background:#eef2ef;color:var(--muted)}
+  .p-stack{
+    font-size:38px;font-weight:800;letter-spacing:-1px;margin:6px 0 2px;
+    font-variant-numeric:tabular-nums;line-height:1.1;
+  }
+  .p-stack small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .p-bet{font-size:13px;color:var(--muted);min-height:18px;margin-bottom:10px}
+  .p-bet b{color:var(--ink)}
+
+  .controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .controls button{
+    padding:13px 0;border-radius:12px;border:1.5px solid var(--line);
+    background:#f4f7f5;font-size:16px;font-weight:700;font-family:inherit;
+    color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums;
+  }
+  .controls button:active{transform:scale(.97)}
+  .controls .minus{color:var(--minus);background:#fdf3f2;border-color:#f6dcd8}
+  .controls .plus{color:var(--plus);background:#f0f9f3;border-color:#d6ecdf}
+  .controls button:disabled{opacity:.4;cursor:not-allowed}
+
+  .bet-row{display:flex;gap:8px;margin-top:8px}
+  .bet-row button{
+    flex:1;padding:11px 0;border-radius:11px;border:1.5px solid var(--line);
+    background:#fff;font-size:13px;font-weight:600;font-family:inherit;color:#4a5d52;cursor:pointer;
+  }
+  .bet-row button:active{background:#f4f7f5}
+
+  /* ---------- Итог ---------- */
+  .summary{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .summary h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:#a9c7b5;margin:0 0 10px;font-weight:700}
+  .sum-row{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .sum-row:last-child{border-bottom:0}
+  .sum-row .v{font-weight:700;font-variant-numeric:tabular-nums}
+  .sum-row .v.up{color:#7fe0a6}
+  .sum-row .v.down{color:#ff9a8f}
+  .sum-row .v.zero{color:#cfe0d6}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+  .actions button{
+    padding:14px;border-radius:13px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
+    border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;
+  }
+  .actions button:active{background:rgba(255,255,255,.2)}
+  .actions .danger{background:rgba(192,57,43,.22);border-color:rgba(255,140,130,.4);color:#ffd6d1}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:#12241a;color:#fff;padding:11px 18px;border-radius:30px;font-size:14px;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.25s;z-index:50;
+    max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .hidden{display:none !important}
+
+  @media (max-width:360px){
+    .p-stack{font-size:32px}
+    .controls button{font-size:14px;padding:12px 0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Покерные фишки</h1>
+      <div class="sub" id="headerSub">Настройте игру</div>
+    </div>
+    <button class="icon-btn hidden" id="btnNewGame">Новая игра</button>
+  </header>
+
+  <!-- ЭКРАН НАСТРОЙКИ -->
+  <section id="setup">
+    <div class="card">
+      <h2>Режим игры</h2>
+      <div class="seg" id="modeSeg">
+        <button data-mode="2" class="active">2 игрока</button>
+        <button data-mode="3">3 игрока</button>
+      </div>
+
+      <div class="field">
+        <label for="startStack">Начальный капитал (фишек)</label>
+        <div class="input-row">
+          <button class="step-btn" id="startMinus" aria-label="Уменьшить">−</button>
+          <input id="startStack" type="number" inputmode="numeric" min="1" step="1" value="1000">
+          <button class="step-btn" id="startPlus" aria-label="Увеличить">+</button>
+        </div>
+      </div>
+
+      <div class="names" id="names"></div>
+
+      <button class="primary" id="btnStart">Начать игру</button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН ИГРЫ -->
+  <section id="game" class="hidden">
+    <div id="players"></div>
+
+    <div class="summary">
+      <h2>Итог</h2>
+      <div id="summaryRows"></div>
+    </div>
+
+    <div class="actions">
+      <button id="btnReset">Сброс</button>
+      <button id="btnNewGame2" class="danger">Новая игра</button>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var COLORS = ["#2f9e5f", "#2f6fd0", "#d9822b"];
+  var DEFAULT_NAMES = ["Игрок 1", "Игрок 2", "Игрок 3"];
+  var STEP = 5;
+
+  var state = {
+    mode: 2,
+    startStack: 1000,
+    players: [] // {name, stack, bet}
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- Утилиты ---------- */
+  function fmt(n){
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+  function signed(n){
+    return (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+  }
+  function clampInt(v, min){
+    v = Math.round(Number(v));
+    if (!isFinite(v)) v = min;
+    return Math.max(min, v);
+  }
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 1600);
+  }
+
+  /* ---------- Настройка ---------- */
+  function renderNames(){
+    var box = $("names");
+    var prev = [];
+    box.querySelectorAll("input").forEach(function(inp){ prev.push(inp.value); });
+    box.innerHTML = "";
+    for (var i = 0; i < state.mode; i++){
+      var row = document.createElement("div");
+      row.className = "name-row";
+
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = COLORS[i];
+
+      var inp = document.createElement("input");
+      inp.type = "text";
+      inp.maxLength = 20;
+      inp.placeholder = DEFAULT_NAMES[i];
+      inp.value = prev[i] !== undefined ? prev[i] : DEFAULT_NAMES[i];
+      inp.setAttribute("aria-label", "Имя игрока " + (i + 1));
+
+      row.appendChild(dot);
+      row.appendChild(inp);
+      box.appendChild(row);
+    }
+  }
+
+  function setMode(m){
+    state.mode = m;
+    $("modeSeg").querySelectorAll("button").forEach(function(b){
+      b.classList.toggle("active", Number(b.dataset.mode) === m);
+    });
+    renderNames();
+  }
+
+  function readStartStack(){
+    var v = clampInt($("startStack").value, 1);
+    $("startStack").value = v;
+    return v;
+  }
+
+  function startGame(){
+    var start = readStartStack();
+    var inputs = $("names").querySelectorAll("input");
+    var players = [];
+    for (var i = 0; i < state.mode; i++){
+      var name = (inputs[i].value || "").trim() || DEFAULT_NAMES[i];
+      players.push({ name: name, stack: start, bet: 0 });
+    }
+    state.startStack = start;
+    state.players = players;
+    $("setup").classList.add("hidden");
+    $("game").classList.remove("hidden");
+    $("btnNewGame").classList.remove("hidden");
+    $("headerSub").textContent = state.mode + " игрока · старт " + fmt(start) + " фишек";
+    renderGame();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Игра ---------- */
+  function renderGame(){
+    var box = $("players");
+    box.innerHTML = "";
+
+    state.players.forEach(function(p, idx){
+      var card = document.createElement("div");
+      card.className = "player";
+      card.style.borderLeftColor = COLORS[idx];
+
+      var delta = p.stack - state.startStack;
+      var deltaClass = delta > 0 ? "up" : delta < 0 ? "down" : "zero";
+
+      var head = document.createElement("div");
+      head.className = "p-head";
+      var nameEl = document.createElement("div");
+      nameEl.className = "p-name";
+      nameEl.textContent = p.name;
+      var deltaEl = document.createElement("div");
+      deltaEl.className = "p-delta " + deltaClass;
+      deltaEl.textContent = signed(delta);
+      head.appendChild(nameEl);
+      head.appendChild(deltaEl);
+
+      var stack = document.createElement("div");
+      stack.className = "p-stack";
+      stack.innerHTML = fmt(p.stack) + "<small>фишек</small>";
+
+      var bet = document.createElement("div");
+      bet.className = "p-bet";
+      bet.innerHTML = p.bet > 0 ? "Ставка в банке: <b>" + fmt(p.bet) + "</b>" : "Ставка не сделана";
+
+      var controls = document.createElement("div");
+      controls.className = "controls";
+
+      var bMinus = document.createElement("button");
+      bMinus.className = "minus";
+      bMinus.textContent = "−" + STEP;
+      bMinus.disabled = p.stack <= 0;
+      bMinus.addEventListener("click", function(){ changeStack(idx, -STEP); });
+
+      var bPlus = document.createElement("button");
+      bPlus.className = "plus";
+      bPlus.textContent = "+" + STEP;
+      bPlus.addEventListener("click", function(){ changeStack(idx, STEP); });
+
+      var bBet = document.createElement("button");
+      bBet.textContent = "Ставка";
+      bBet.disabled = p.stack <= 0;
+      bBet.addEventListener("click", function(){ placeBet(idx); });
+
+      var bWin = document.createElement("button");
+      bWin.textContent = "Выигрыш";
+      bWin.addEventListener("click", function(){ winPot(idx); });
+
+      controls.appendChild(bMinus);
+      controls.appendChild(bPlus);
+      controls.appendChild(bBet);
+      controls.appendChild(bWin);
+
+      var betRow = document.createElement("div");
+      betRow.className = "bet-row";
+      var bAllIn = document.createElement("button");
+      bAllIn.textContent = "Ва-банк";
+      bAllIn.disabled = p.stack <= 0;
+      bAllIn.addEventListener("click", function(){ allIn(idx); });
+      var bClear = document.createElement("button");
+      bClear.textContent = "Снять ставку";
+      bClear.disabled = p.bet <= 0;
+      bClear.addEventListener("click", function(){ clearBet(idx); });
+      betRow.appendChild(bAllIn);
+      betRow.appendChild(bClear);
+
+      card.appendChild(head);
+      card.appendChild(stack);
+      card.appendChild(bet);
+      card.appendChild(controls);
+      card.appendChild(betRow);
+      box.appendChild(card);
+    });
+
+    renderSummary();
+  }
+
+  function renderSummary(){
+    var rows = $("summaryRows");
+    rows.innerHTML = "";
+    var total = 0;
+    var pot = 0;
+
+    state.players.forEach(function(p){
+      var delta = p.stack - state.startStack;
+      total += delta;
+      pot += p.bet;
+
+      var row = document.createElement("div");
+      row.className = "sum-row";
+      var n = document.createElement("span");
+      n.textContent = p.name;
+      var v = document.createElement("span");
+      v.className = "v " + (delta > 0 ? "up" : delta < 0 ? "down" : "zero");
+      v.textContent = signed(delta);
+      row.appendChild(n);
+      row.appendChild(v);
+      rows.appendChild(row);
+    });
+
+    var potRow = document.createElement("div");
+    potRow.className = "sum-row";
+    potRow.innerHTML = '<span>В банке</span><span class="v">' + fmt(pot) + "</span>";
+    rows.appendChild(potRow);
+
+    var totalRow = document.createElement("div");
+    totalRow.className = "sum-row";
+    totalRow.innerHTML = '<span>Сумма изменений</span><span class="v ' +
+      (total > 0 ? "up" : total < 0 ? "down" : "zero") + '">' + signed(total) + "</span>";
+    rows.appendChild(totalRow);
+  }
+
+  function changeStack(idx, amount){
+    var p = state.players[idx];
+    var next = p.stack + amount;
+    if (next < 0){
+      toast("Нельзя уйти в минус по фишкам");
+      return;
+    }
+    p.stack = next;
+    renderGame();
+  }
+
+  function placeBet(idx){
+    var p = state.players[idx];
+    if (p.stack <= 0){ toast("У игрока нет фишек"); return; }
+    var raw = window.prompt("Сколько фишек ставит " + p.name + "?", String(Math.min(STEP, p.stack)));
+    if (raw === null) return;
+    var amount = clampInt(raw, 0);
+    if (amount <= 0) return;
+    if (amount > p.stack){
+      toast("Недостаточно фишек: максимум " + fmt(p.stack));
+      return;
+    }
+    p.stack -= amount;
+    p.bet += amount;
+    renderGame();
+  }
+
+  function allIn(idx){
+    var p = state.players[idx];
+    if (p.stack <= 0) return;
+    p.bet += p.stack;
+    p.stack = 0;
+    renderGame();
+  }
+
+  function clearBet(idx){
+    var p = state.players[idx];
+    p.stack += p.bet;
+    p.bet = 0;
+    renderGame();
+  }
+
+  function winPot(idx){
+    var pot = 0;
+    state.players.forEach(function(p){ pot += p.bet; });
+    if (pot <= 0){
+      toast("В банке нет фишек — сначала сделайте ставки");
+      return;
+    }
+    state.players.forEach(function(p){ p.bet = 0; });
+    state.players[idx].stack += pot;
+    renderGame();
+    toast(state.players[idx].name + " забирает банк: " + fmt(pot));
+  }
+
+  function resetGame(){
+    if (!window.confirm("Сбросить все фишки к начальному капиталу " + fmt(state.startStack) + "?")) return;
+    state.players.forEach(function(p){
+      p.stack = state.startStack;
+      p.bet = 0;
+    });
+    renderGame();
+    toast("Сброс выполнен");
+  }
+
+  function newGame(){
+    if (!window.confirm("Вернуться к настройке? Текущая игра будет потеряна.")) return;
+    state.players = [];
+    $("game").classList.add("hidden");
+    $("setup").classList.remove("hidden");
+    $("btnNewGame").classList.add("hidden");
+    $("headerSub").textContent = "Настройте игру";
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- События ---------- */
+  $("modeSeg").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-mode]");
+    if (btn) setMode(Number(btn.dataset.mode));
+  });
+
+  $("startMinus").addEventListener("click", function(){
+    $("startStack").value = Math.max(1, readStartStack() - STEP);
+  });
+  $("startPlus").addEventListener("click", function(){
+    $("startStack").value = readStartStack() + STEP;
+  });
+  $("startStack").addEventListener("blur", readStartStack);
+
+  $("btnStart").addEventListener("click", startGame);
+  $("btnReset").addEventListener("click", resetGame);
+  $("btnNewGame").addEventListener("click", newGame);
+  $("btnNewGame2").addEventListener("click", newGame);
+
+  /* ---------- Старт ---------- */
+  renderNames();
+})();
+</script>
+</body>
+</html>
